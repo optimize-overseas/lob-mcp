@@ -85,7 +85,7 @@ npm publish                              # publish to npm (unscoped — no --acc
 
 Verification before merge: clean typecheck + clean build + `npm test` clean + smoke reports 78 tools + 23 resources + `tests/integration.mjs` passes 22/22 + Inspector sanity check on the affected tool group.
 
-CI: `.github/workflows/tests.yml` runs `npm ci`, `npm run build` and `npm test` on Node 22.23.4 for every push to `main` and every pull request into it. In a fresh clone `npm test` runs only the allow-listed `tests/unit` files (see `.gitignore`), so CI proves those; the ignored local suites and `tests/integration.mjs` stay a local step. The workflow holds no secret and deploys nothing. Keep its Node version equal to the production runtime's, and move both in the same change.
+CI: `.github/workflows/tests.yml` runs `npm ci`, `npm run build`, then `npm test` in a network namespace with only loopback up, on Node 22.23.4, for every push to `main` and every pull request into it. A test that reaches a live service therefore fails there - skip it with a reason rather than give CI a key. In a fresh clone `npm test` runs only the allow-listed `tests/unit` files (see `.gitignore`), so CI proves those; the ignored local suites and `tests/integration.mjs` stay a local step. The workflow holds no secret and deploys nothing. Keep its Node version equal to the production runtime's, and move both in the same change.
 
 ## Architecture
 

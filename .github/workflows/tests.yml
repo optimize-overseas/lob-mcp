@@ -41,7 +41,25 @@ jobs:
           cache: npm
 
       # `npm ci` installs exactly package-lock.json, and fails when the lock no longer
-      # matches package.json. Then the build (a type error fails here), then the suite.
+      # matches package.json. Then the build (a type error fails here).
       - run: npm ci
       - run: npm run build --if-present
-      - run: npm test
+
+      # The suite, inside a network namespace with only loopback up, so "no test reaches
+      # a live service" is enforced on every run rather than assumed. Loopback stays up
+      # because tests may run their own fakes on 127.0.0.1. The probe proves the
+      # namespace really has no route out before the suite is trusted to have run
+      # without one.
+      - name: Run the suite with the network unplugged
+        run: |
+          sudo unshare --net -- sh -c 'ip link set lo up && exec "$@"' sh \
+            setpriv --reuid="$(id -u)" --regid="$(id -g)" --init-groups \
+            env PATH="$PATH" HOME="$HOME" CI="${CI:-true}" \
+            bash -euo pipefail -c '
+              if node -e "const s = require(\"net\").connect({ host: \"1.1.1.1\", port: 443 }); s.setTimeout(5000, () => process.exit(1)); s.on(\"connect\", () => process.exit(0)); s.on(\"error\", () => process.exit(1));"; then
+                echo "the test namespace can reach the internet; refusing to run the suite"
+                exit 1
+              fi
+              echo "the test namespace has no route out, as intended"
+              npm test
+            '
