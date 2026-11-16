@@ -1,0 +1,47 @@
+name: tests
+
+# Builds this package and runs its unit suite against exactly the dependency set the lock
+# pins, on every push to main and every pull request into it. A push to a branch with an
+# open pull request runs once, through pull_request. Nothing here publishes or deploys.
+on:
+  push:
+    branches: [main]
+  pull_request:
+    branches: [main]
+
+# The organization shares ONE Actions budget across every repository, and when it runs
+# out Actions stops everywhere until the 1st. So a newer push to the same ref cancels the
+# run it supersedes instead of paying for both.
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+# Read-only token, and no secret anywhere, by design: the suite needs no credential and
+# no network service. A test that needs either is a defect in the test (skip it with a
+# reason), never a reason to add a secret here.
+permissions:
+  contents: read
+
+jobs:
+  test:
+    # Pinned, not ubuntu-latest, so a runner-image migration cannot change the
+    # environment under a passing suite without a commit here.
+    runs-on: ubuntu-24.04
+    # A clean run takes a few minutes; a hung test must not bill for six hours.
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v7
+
+      # ONE Node version: the one production runs this package on (`node --version`
+      # there). Move it in the same change whenever that runtime moves. No matrix: a
+      # second version would double this job's minutes.
+      - uses: actions/setup-node@v5
+        with:
+          node-version: "22.23.4"
+          cache: npm
+
+      # `npm ci` installs exactly package-lock.json, and fails when the lock no longer
+      # matches package.json. Then the build (a type error fails here), then the suite.
+      - run: npm ci
+      - run: npm run build --if-present
+      - run: npm test
