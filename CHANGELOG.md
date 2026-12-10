@@ -1,5 +1,29 @@
 # Changelog
 
+## 1.5.6 (The request timeout covers the response body)
+
+Bug fix. `LOB_REQUEST_TIMEOUT_MS` now bounds the whole request, from sending
+it to reading the last byte of the response body.
+
+- `fetch()` resolves as soon as the response headers arrive, and the client
+  cleared its timeout timer at that point, before reading the body. A server
+  that sent headers and then stalled the body left the call waiting forever
+  instead of failing with `LobTimeoutError`. For a billable create that meant
+  the caller never learned the outcome at all.
+- The timer now stays armed until the body has been read and is cleared on
+  every path: success, an HTTP error, a failed connection and a failed body
+  read. A stall in either phase surfaces as the same `LobTimeoutError` (path
+  and configured ms), which the dispatch verdict already reports as
+  `indeterminate`. 1.5.0's note that the timeout fires "including during the
+  response-body read" is true from this release on.
+- Unchanged: request routing, the idempotency-key assertion, error mapping
+  (`LobApiError` with status, code and request id), JSON parsing and the
+  dispatch verdicts.
+- `tests/unit/body-read-timeout.test.ts` runs the client against a fake server
+  on 127.0.0.1: a body that stalls after its headers, a server that never
+  answers, a complete response, an HTTP error, a connection dropped mid-body
+  and a refused connection.
+
 ## 1.5.5 (zod 4 and MCP SDK 1.32.2)
 
 Dependency update. zod 3 has no release patched for GHSA-mrhx-c7xc-m3w5, so

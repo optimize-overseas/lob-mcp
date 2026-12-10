@@ -205,10 +205,14 @@ export class LobClient {
 
     // Per-request AbortController: each call gets its own signal so a slow
     // request can't abort siblings, and the timer is always cleared on settle.
+    // The timer stays armed until the BODY has been read, not just the headers:
+    // fetch() resolves as soon as headers arrive, so clearing it there would
+    // leave a response that stalls mid-body hanging the call forever.
     const controller = new AbortController();
     const timeoutMs = this.env.requestTimeoutMs;
     const timer = setTimeout(() => controller.abort(), timeoutMs);
     let res: Response;
+    let text: string;
     try {
       res = await fetch(url, {
         method: opts.method,
@@ -216,7 +220,10 @@ export class LobClient {
         body,
         signal: controller.signal,
       });
+      text = await res.text();
     } catch (err) {
+      // An abort in either phase (waiting for headers, or reading the body) is
+      // our own timer firing.
       if (controller.signal.aborted) {
         throw new LobTimeoutError(opts.path, timeoutMs);
       }
@@ -225,16 +232,6 @@ export class LobClient {
       clearTimeout(timer);
     }
     const requestId = res.headers.get("x-request-id") ?? undefined;
-    let text: string;
-    try {
-      text = await res.text();
-    } catch (err) {
-      // Body read can also abort if the response stalls between headers and body.
-      if (controller.signal.aborted) {
-        throw new LobTimeoutError(opts.path, timeoutMs);
-      }
-      throw err;
-    }
     const json = text ? safeParse(text) : undefined;
 
     if (!res.ok) {

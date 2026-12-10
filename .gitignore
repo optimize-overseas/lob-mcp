@@ -16,8 +16,10 @@ bestpractices/
 # Local test harness — contains live API keys, artifacts, and internal reports.
 # Ignored wholesale by default, with a narrow allow-list below: a few tests are
 # not a local harness at all, they are the machine checks other packages rely
-# on. Those must survive a fresh clone. Nothing added here may touch a key, a
-# fixture, or the network — pure-logic assertions only.
+# on. Those must survive a fresh clone. Nothing added here may touch a real key,
+# a fixture, or the network - pure-logic assertions only, or a fake server the
+# test starts itself on 127.0.0.1 with a fake test_ key (CI runs with only
+# loopback up).
 tests/*
 !tests/unit/
 tests/unit/*
@@ -27,6 +29,7 @@ tests/unit/*
 !tests/unit/version.test.ts
 !tests/unit/await-proof.test.ts
 !tests/unit/union-error.test.ts
+!tests/unit/body-read-timeout.test.ts
 .env.test
 .env.test.*
 
